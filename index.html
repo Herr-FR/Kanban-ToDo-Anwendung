@@ -100,6 +100,15 @@
   .hint{font-size:.75rem;color:var(--muted)}
   .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1f2933;color:#fff;padding:9px 16px;border-radius:8px;font-size:.88rem;opacity:0;transition:opacity .25s;pointer-events:none;z-index:30}
   .toast.show{opacity:1}
+  header{gap:8px}
+  header > button,header .menu > button{padding:7px 10px}
+  #btnSync.sync-ok{color:var(--niedrig);border-color:#b7e4c4}
+  #btnSync.sync-err{color:var(--hoch);border-color:#f3c2c2}
+  #btnSync.sync-busy{color:var(--accent)}
+  .sync-info{font-size:.88rem;color:var(--muted);margin:0 0 12px;line-height:1.45}
+  .sync-status{font-size:.85rem;margin-top:12px;padding:8px 10px;border-radius:8px;background:#f1f4f8}
+  .sync-status.err{background:var(--hoch-bg);color:#991b1b}
+  .sync-status.ok{background:var(--niedrig-bg);color:#166534}
   .menu{position:relative}
   .menu-list{position:absolute;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);display:none;flex-direction:column;min-width:230px;padding:4px;z-index:10}
   .menu.open .menu-list{display:flex}
@@ -164,6 +173,7 @@
     </span>
   </div>
   <div class="spacer"></div>
+  <button id="btnSync" title="Aufgaben über ein privates GitHub Gist zwischen Geräten synchronisieren">☁ <span id="syncLabel">Sync</span></button>
   <button id="btnImport" title="Markdown- oder JSON-Datei importieren (oder Datei aufs Board ziehen)">⬆ Importieren</button>
   <button id="btnPdf" title="Druckdialog öffnen und als PDF speichern">📄 PDF</button>
   <button id="btnMd" title="Als Markdown-Datei herunterladen">⬇ Markdown</button>
@@ -310,6 +320,36 @@
   </div>
 </div>
 
+<!-- Sync-Dialog -->
+<div class="backdrop" id="syncBackdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="syncTitle">
+    <h3 id="syncTitle">☁ Geräte synchronisieren</h3>
+    <p class="sync-info">Die Aufgaben werden in einem <b>privaten GitHub Gist</b> gespeichert und auf allen Geräten abgeglichen, auf denen du denselben Token einträgst. Es gibt keinen weiteren Server. Der Token bleibt nur in diesem Browser gespeichert.</p>
+    <div class="form-grid">
+      <label class="full">GitHub-Token (Berechtigung „gist“)
+        <input type="password" id="syncToken" autocomplete="off" spellcheck="false" placeholder="ghp_…">
+        <span class="hint"><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Kanban%20To-Do%20Sync" target="_blank" rel="noopener">Token bei GitHub erstellen</a>: nur „gist“ ankreuzen, Ablaufdatum nach Wunsch.</span>
+      </label>
+      <label class="full">Gist-ID (optional)
+        <input id="syncGist" autocomplete="off" spellcheck="false" placeholder="wird automatisch gefunden oder angelegt">
+      </label>
+      <label class="full" id="syncFirstBox">Erster Abgleich auf diesem Gerät
+        <select id="syncFirst">
+          <option value="remote">Aufgaben aus dem Gist übernehmen (lokale Aufgaben verwerfen)</option>
+          <option value="merge">Lokale Aufgaben mit dem Gist zusammenführen</option>
+        </select>
+        <span class="hint">Ist noch kein Gist vorhanden, werden die lokalen Aufgaben hochgeladen.</span>
+      </label>
+    </div>
+    <div class="sync-status" id="syncStatus">Nicht verbunden.</div>
+    <div class="modal-actions">
+      <button type="button" class="danger" id="syncDisconnect" style="margin-right:auto">Trennen</button>
+      <button type="button" id="syncClose">Schließen</button>
+      <button type="button" class="primary" id="syncNow">Verbinden</button>
+    </div>
+  </div>
+</div>
+
 <!-- Bestätigungs-Dialog -->
 <div class="backdrop" id="confirmBackdrop">
   <div class="modal" style="width:min(420px,100%)">
@@ -339,7 +379,14 @@
     set(k, v){ try { localStorage.setItem(k, v); return true; } catch(e){ storageOk = false; memStore[k] = v; return false; } }
   };
 
+  const DEL_KEY = STORAGE_KEY + '-deleted';
   let tasks = load();
+  // Gelöschte Aufgaben (ID → Zeitpunkt), damit Löschungen auch auf anderen Geräten ankommen
+  let deleted = loadDeleted();
+  // Stand der zuletzt gespeicherten Aufgaben, um Änderungen je Aufgabe zu erkennen
+  let snap = new Map();
+  resetSnap();
+  let saveCounter = 0;
   let editingId = null;
 
   // ---------- Speicher ----------
@@ -350,8 +397,27 @@
       return Array.isArray(data) ? data.map(normalize) : [];
     } catch(e){ return []; }
   }
-  function save(){
+  function loadDeleted(){
+    try { const d = JSON.parse(store.get(DEL_KEY)); return d && typeof d === 'object' && !Array.isArray(d) ? d : {}; } catch(e){ return {}; }
+  }
+  function sig(t){ const { updatedAt, ...rest } = t; return JSON.stringify(rest); }
+  function resetSnap(){ snap = new Map(tasks.map(t => [t.id, sig(t)])); }
+  function persist(){
     if(!store.set(STORAGE_KEY, JSON.stringify(tasks))) showStorageWarn();
+    store.set(DEL_KEY, JSON.stringify(deleted));
+  }
+  function save(){
+    const now = new Date().toISOString();
+    const ids = new Set();
+    for(const t of tasks){
+      ids.add(t.id);
+      const s = sig(t);
+      if(snap.get(t.id) !== s){ t.updatedAt = now; snap.set(t.id, s); delete deleted[t.id]; }
+    }
+    for(const id of [...snap.keys()]) if(!ids.has(id)){ snap.delete(id); deleted[id] = now; }
+    saveCounter++;
+    persist();
+    if(typeof Sync !== 'undefined') Sync.schedule();
   }
   function showStorageWarn(){ const w = document.getElementById('storageWarn'); if(w) w.style.display = ''; }
   function normalize(t){
@@ -367,10 +433,11 @@
       createdAt: t.createdAt || new Date().toISOString(),
       startedAt: t.startedAt || null,
       doneAt: t.doneAt || null,
+      updatedAt: t.updatedAt || null,
       order: typeof t.order === 'number' ? t.order : Date.now()
     };
   }
-  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 
   // ---------- Hilfsfunktionen ----------
   const $ = s => document.querySelector(s);
@@ -678,7 +745,7 @@
   }
   [$('#editBackdrop'), $('#confirmBackdrop')].forEach(b => b.addEventListener('mousedown', e => { if(e.target === b){ b === $('#editBackdrop') ? closeEditor() : closeConfirm(); } }));
   document.addEventListener('keydown', e => {
-    if(e.key === 'Escape'){ closeEditor(); closeConfirm(); $('#menu').classList.remove('open'); }
+    if(e.key === 'Escape'){ closeEditor(); closeConfirm(); Sync.close(); $('#menu').classList.remove('open'); }
     if(e.key === 'n' && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !$('.backdrop.open')){ e.preventDefault(); openEditor(null); }
   });
 
@@ -945,7 +1012,143 @@
   applyView();
 
   // Mehrere Tabs synchron halten
-  window.addEventListener('storage', e => { if(e.key === STORAGE_KEY){ tasks = load(); render(); } });
+  window.addEventListener('storage', e => {
+    if(e.key === STORAGE_KEY){ tasks = load(); resetSnap(); render(); }
+    if(e.key === DEL_KEY) deleted = loadDeleted();
+  });
+
+  // ---------- Synchronisierung über ein privates GitHub Gist ----------
+  const Sync = (() => {
+    const CFG_KEY = STORAGE_KEY + '-sync';
+    const FILE = 'kanban-todo.json';
+    const DESC = 'Kanban To-Do Sync';
+    const API = 'https://api.github.com';
+    const KEEP_DELETED = 90 * 86400000;
+    let cfg = {};
+    try { cfg = JSON.parse(store.get(CFG_KEY)) || {}; } catch(e){ cfg = {}; }
+    let busy = false, again = false, timer = null, lastError = '';
+    const saveCfg = () => store.set(CFG_KEY, JSON.stringify(cfg));
+    const ts = t => t.updatedAt || t.createdAt || '';
+
+    async function api(method, path, body){
+      const res = await fetch(API + path, {
+        method, cache: 'no-store',
+        headers: { 'Authorization': 'Bearer ' + cfg.token, 'Accept': 'application/vnd.github+json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : undefined
+      });
+      if(res.status === 401) throw new Error('Der Token ist ungültig oder abgelaufen.');
+      if(res.status === 403 || res.status === 429) throw new Error('GitHub hat die Anfrage abgelehnt (Berechtigung „gist“ fehlt oder Limit erreicht).');
+      if(res.status === 404) throw new Error(path.startsWith('/gists/') ? 'Gist nicht gefunden. Gist-ID prüfen oder leer lassen.' : 'Nicht gefunden.');
+      if(!res.ok) throw new Error('GitHub meldet Fehler ' + res.status + '.');
+      return res.json();
+    }
+    function payload(list, del){
+      return { app: 'kanban-todo', version: 1, updatedAt: new Date().toISOString(), tasks: list, deleted: del };
+    }
+    function canonical(list, del){
+      return JSON.stringify([[...list].sort((a,b) => a.id < b.id ? -1 : 1), Object.keys(del).sort().map(k => [k, del[k]])]);
+    }
+    function merge(localList, localDel, remoteList, remoteDel){
+      const del = { ...remoteDel };
+      for(const [id, d] of Object.entries(localDel)) if(!del[id] || d > del[id]) del[id] = d;
+      const byId = new Map();
+      for(const t of remoteList) byId.set(t.id, t);
+      for(const t of localList){ const r = byId.get(t.id); if(!r || ts(t) >= ts(r)) byId.set(t.id, t); }
+      const list = [...byId.values()].filter(t => !(del[t.id] && del[t.id] >= ts(t)));
+      const limit = new Date(Date.now() - KEEP_DELETED).toISOString();
+      for(const id of Object.keys(del)) if(del[id] < limit) delete del[id];
+      return { list, del };
+    }
+    async function findOrCreate(){
+      const gists = await api('GET', '/gists?per_page=100');
+      const found = gists.find(g => g.description === DESC && g.files && g.files[FILE]);
+      if(found){ cfg.gistId = found.id; saveCfg(); return false; }
+      const g = await api('POST', '/gists', { description: DESC, public: false, files: { [FILE]: { content: JSON.stringify(payload(tasks, deleted), null, 1) } } });
+      cfg.gistId = g.id; cfg.lastSync = new Date().toISOString(); saveCfg();
+      return true;
+    }
+    async function readRemote(){
+      const g = await api('GET', '/gists/' + encodeURIComponent(cfg.gistId));
+      const f = g.files && g.files[FILE];
+      if(!f) return { tasks: [], deleted: {} };
+      let text = f.content;
+      if(f.truncated){ const r = await fetch(f.raw_url, { cache: 'no-store' }); text = await r.text(); }
+      const data = text ? JSON.parse(text) : {};
+      return { tasks: Array.isArray(data.tasks) ? data.tasks.map(normalize) : [], deleted: data.deleted && typeof data.deleted === 'object' ? data.deleted : {} };
+    }
+    async function run(){
+      if(!cfg.token) return;
+      if(busy){ again = true; return; }
+      busy = true; lastError = ''; show();
+      try {
+        for(let attempt = 0; attempt < 3; attempt++){
+          if(!cfg.gistId && await findOrCreate()) break;
+          const startCounter = saveCounter;
+          const remote = await readRemote();
+          const first = !cfg.lastSync && cfg.first !== 'merge';
+          const { list, del } = merge(first ? [] : tasks, first ? {} : deleted, remote.tasks, remote.deleted);
+          if(saveCounter !== startCounter) continue; // währenddessen lokal geändert: neu abgleichen
+          const localChanged = canonical(list, del) !== canonical(tasks, deleted);
+          const remoteChanged = canonical(list, del) !== canonical(remote.tasks, remote.deleted);
+          if(localChanged){
+            tasks = list.map(normalize); deleted = del; resetSnap(); persist(); render();
+          }
+          if(remoteChanged){
+            await api('PATCH', '/gists/' + encodeURIComponent(cfg.gistId), { files: { [FILE]: { content: JSON.stringify(payload(tasks, deleted), null, 1) } } });
+          }
+          cfg.lastSync = new Date().toISOString(); saveCfg();
+          break;
+        }
+      } catch(e){
+        lastError = e && e.message && !/fetch|network/i.test(e.message) ? e.message : 'Keine Verbindung zu GitHub. Es wird später erneut versucht.';
+      }
+      busy = false; show();
+      if(again){ again = false; run(); }
+    }
+    function schedule(){
+      if(!cfg.token) return;
+      clearTimeout(timer); timer = setTimeout(run, 2000);
+    }
+    function show(){
+      const btn = $('#btnSync'), label = $('#syncLabel'), st = $('#syncStatus');
+      btn.classList.remove('sync-ok', 'sync-err', 'sync-busy');
+      let text, cls = '';
+      if(!cfg.token){ label.textContent = 'Sync'; text = 'Nicht verbunden.'; }
+      else if(busy){ btn.classList.add('sync-busy'); label.textContent = 'Sync …'; text = 'Synchronisiere …'; }
+      else if(lastError){ btn.classList.add('sync-err'); label.textContent = 'Sync ⚠'; text = lastError; cls = 'err'; }
+      else { btn.classList.add('sync-ok'); label.textContent = 'Sync ✓'; text = cfg.lastSync ? 'Synchronisiert am ' + fmt(cfg.lastSync) + '.' : 'Verbunden.'; cls = 'ok'; }
+      btn.title = 'Synchronisierung: ' + text;
+      st.textContent = text; st.className = 'sync-status' + (cls ? ' ' + cls : '');
+      $('#syncNow').textContent = cfg.token ? 'Jetzt synchronisieren' : 'Verbinden';
+      $('#syncDisconnect').style.visibility = cfg.token ? '' : 'hidden';
+      $('#syncFirstBox').style.display = cfg.lastSync ? 'none' : '';
+    }
+    function open(){
+      $('#syncToken').value = cfg.token || ''; $('#syncGist').value = cfg.gistId || '';
+      $('#syncFirst').value = cfg.first || 'remote';
+      show(); $('#syncBackdrop').classList.add('open'); $('#syncToken').focus();
+    }
+    function close(){ $('#syncBackdrop').classList.remove('open'); }
+    $('#btnSync').onclick = open;
+    $('#syncClose').onclick = close;
+    $('#syncBackdrop').addEventListener('mousedown', e => { if(e.target === $('#syncBackdrop')) close(); });
+    $('#syncNow').onclick = () => {
+      const token = $('#syncToken').value.trim(), gist = $('#syncGist').value.trim().replace(/^.*\//, '');
+      if(!token){ lastError = ''; show(); $('#syncToken').focus(); toast('Bitte einen GitHub-Token eintragen'); return; }
+      if(token !== cfg.token || gist !== (cfg.gistId || '')){ cfg = { token, gistId: gist || null, first: $('#syncFirst').value }; }
+      else if(!cfg.lastSync) cfg.first = $('#syncFirst').value;
+      saveCfg(); run();
+    };
+    $('#syncDisconnect').onclick = () => {
+      cfg = {}; saveCfg(); lastError = ''; $('#syncToken').value = ''; $('#syncGist').value = ''; show();
+      toast('Synchronisierung getrennt. Die Aufgaben bleiben auf diesem Gerät, das Gist bleibt bei GitHub.');
+    };
+    window.addEventListener('focus', () => { if(cfg.token) run(); });
+    document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && cfg.token) run(); });
+    window.addEventListener('online', () => { if(cfg.token) run(); });
+    setInterval(() => { if(cfg.token && document.visibilityState === 'visible') run(); }, 60000);
+    return { run, schedule, show, close, active: () => !!cfg.token };
+  })();
 
   // Beispielaufgaben beim allerersten Start
   if(!store.get(STORAGE_KEY)){
@@ -959,6 +1162,8 @@
   }
   if(!storageOk) showStorageWarn();
   render();
+  Sync.show();
+  if(Sync.active()) Sync.run();
 })();
 </script>
 </body>

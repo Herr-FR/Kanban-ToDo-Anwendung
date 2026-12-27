@@ -19,6 +19,7 @@ Eine schlanke Kanban-Aufgabenverwaltung als **einzelne HTML-Datei**. Kein Server
 - **Import**: Markdown-Listen (auch aus anderen Tools) und JSON-Backups, per Knopf oder Datei aufs Board ziehen.
 - **Backup**: vollständige Sicherung und Wiederherstellung als JSON-Datei.
 - **Offline-fähig**: Speicherung im `localStorage` des Browsers, mehrere Tabs bleiben synchron.
+- **Geräte synchronisieren** (optional): Abgleich über ein privates GitHub Gist auf PC, Tablet und Handy, ohne eigenen Server. Siehe [Anleitung](docs/ANLEITUNG.md#geräte-synchronisieren).
 
 ## Schnellstart
 
@@ -32,7 +33,7 @@ Eine schlanke Kanban-Aufgabenverwaltung als **einzelne HTML-Datei**. Kein Server
 
 Unterstützt werden aktuelle Versionen von Chrome, Edge, Firefox und Safari.
 
-> **Wichtig:** Die Daten liegen im Browser auf genau diesem Gerät. Wer den Browserverlauf samt Websitedaten löscht, löscht auch die Aufgaben. Regelmäßig über **⋯ Mehr → Backup speichern (JSON)** sichern. Die Online-Version und die heruntergeladene Datei haben getrennte Speicher; ein Umzug geht über Backup speichern und Backup laden.
+> **Wichtig:** Ohne Synchronisierung liegen die Daten im Browser auf genau diesem Gerät. Wer den Browserverlauf samt Websitedaten löscht, löscht auch die Aufgaben. Regelmäßig über **⋯ Mehr → Backup speichern (JSON)** sichern. Die Online-Version und die heruntergeladene Datei haben getrennte Speicher; ein Umzug geht über Backup speichern und Backup laden oder über die Synchronisierung.
 
 ## Tastenkürzel
 
@@ -48,7 +49,7 @@ Ausführlich erklärt ist alles in der **[Anleitung](docs/ANLEITUNG.md)**.
 
 ## Datenschutz
 
-Die App lädt keine externen Skripte, Schriften oder Tracker und sendet keine Daten. Auch auf GitHub Pages läuft alles ausschließlich im Browser; GitHub liefert nur die Datei aus.
+Die App lädt keine externen Skripte, Schriften oder Tracker. Ohne Synchronisierung sendet sie keine Daten; auch auf GitHub Pages läuft alles im Browser, GitHub liefert nur die Datei aus. Wer die Synchronisierung einschaltet, speichert die Aufgaben zusätzlich in einem privaten Gist im eigenen GitHub-Konto. Die App spricht dafür direkt mit `api.github.com`, sonst mit niemandem.
 
 ## Projektstruktur
 

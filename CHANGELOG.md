@@ -6,6 +6,17 @@ Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), die V
 
 ## [Unveröffentlicht]
 
+## [1.1.0] – 2026-12-27
+
+### Hinzugefügt
+
+- Synchronisierung zwischen Geräten über ein privates GitHub Gist (Knopf **☁ Sync**): Abgleich je Aufgabe, Löschungen werden übertragen, automatischer Abgleich bei Änderungen, beim Zurückkehren zur App und jede Minute
+- Jede Aufgabe speichert jetzt den Zeitpunkt ihrer letzten Änderung (`updatedAt`)
+
+### Behoben
+
+- Gespeicherte Aufgaben oder Unteraufgaben ohne ID (z. B. aus von Hand bearbeiteten Daten) führten beim Start zu einem leeren Board
+
 ## [1.0.0] – 2026-12-11
 
 Erste öffentliche Version.
@@ -27,5 +38,6 @@ Erste öffentliche Version.
 - Tastenkürzel `N`, `Enter`, `Strg+Enter`, `Esc`
 - Dokumentation, MIT-Lizenz und Veröffentlichung auf GitHub Pages
 
-[Unveröffentlicht]: https://github.com/Herr-FR/Kanban-ToDo-Anwendung/compare/v1.0.0...HEAD
+[Unveröffentlicht]: https://github.com/Herr-FR/Kanban-ToDo-Anwendung/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Herr-FR/Kanban-ToDo-Anwendung/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Herr-FR/Kanban-ToDo-Anwendung/releases/tag/v1.0.0
