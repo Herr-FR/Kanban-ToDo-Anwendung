@@ -2,7 +2,7 @@
 
 Diese Anleitung erklärt alle Funktionen der Kanban-To-Do-App. Zurück zur [Startseite](../README.md).
 
-**Inhalt:** [Starten](#starten) · [Aufgaben anlegen](#aufgaben-anlegen-und-bearbeiten) · [Verschieben und Zeitstempel](#verschieben-und-zeitstempel) · [Unteraufgaben](#unteraufgaben) · [Filtern und Sortieren](#filtern-und-sortieren) · [Ansicht](#ansicht-anpassen) · [Export](#exportieren) · [Import](#importieren) · [Backup](#backup-und-gerätewechsel) · [Löschen](#aufräumen-und-löschen) · [Tastenkürzel](#tastenkürzel) · [Häufige Fragen](#häufige-fragen)
+**Inhalt:** [Starten](#starten) · [Aufgaben anlegen](#aufgaben-anlegen-und-bearbeiten) · [Verschieben und Zeitstempel](#verschieben-und-zeitstempel) · [Unteraufgaben](#unteraufgaben) · [Filtern und Sortieren](#filtern-und-sortieren) · [Ansicht](#ansicht-anpassen) · [Export](#exportieren) · [Import](#importieren) · [Backup](#backup-und-gerätewechsel) · [Synchronisieren](#geräte-synchronisieren) · [Löschen](#aufräumen-und-löschen) · [Tastenkürzel](#tastenkürzel) · [Häufige Fragen](#häufige-fragen)
 
 ## Starten
 
@@ -162,13 +162,41 @@ Aufbau der Backup-Datei:
       "createdAt": "2026-12-10T08:00:00.000Z",
       "startedAt": "2026-12-11T07:30:00.000Z",
       "doneAt": null,
-      "order": 0
+      "order": 0,
+      "updatedAt": "2026-12-11T07:30:00.000Z"
     }
   ]
 }
 ```
 
 `priority` ist `hoch`, `mittel` oder `niedrig`; `status` ist `offen`, `inArbeit` oder `erledigt`. Eine reine Liste von Aufgaben ohne umschließendes Objekt wird ebenfalls akzeptiert.
+
+## Geräte synchronisieren
+
+Mit der Synchronisierung sind die Aufgaben auf allen Geräten gleich, egal ob PC, Laptop, Tablet oder Handy. Die Aufgaben werden dazu in einem **privaten GitHub Gist** im eigenen GitHub-Konto gespeichert. Es gibt keinen weiteren Server.
+
+### Einrichten (einmalig)
+
+1. **Token erstellen:** Bei GitHub anmelden und [diesen Link](https://github.com/settings/tokens/new?scopes=gist&description=Kanban%20To-Do%20Sync) öffnen. Nur das Häkchen bei **gist** setzen, ein Ablaufdatum wählen (z. B. „No expiration“ oder ein Jahr) und **Generate token** klicken. Den angezeigten Token (beginnt mit `ghp_`) kopieren; GitHub zeigt ihn nur einmal an, also an einem sicheren Ort ablegen, etwa im Passwortmanager.
+2. **Erstes Gerät:** In der App oben auf **☁ Sync** klicken, den Token einfügen und **Verbinden** klicken. Die App legt das Gist an und lädt die Aufgaben hoch. Der Knopf zeigt danach **Sync ✓**.
+3. **Jedes weitere Gerät:** Die App öffnen (am einfachsten die [Online-Version](https://herr-fr.github.io/Kanban-ToDo-Anwendung/)), **☁ Sync** klicken, denselben Token einfügen. Bei „Erster Abgleich auf diesem Gerät“ ist **Aufgaben aus dem Gist übernehmen** voreingestellt; das verwirft die Beispielkarten bzw. alten Aufgaben dieses Geräts. Wer auf dem Gerät eigene Aufgaben hat, die erhalten bleiben sollen, wählt **Zusammenführen**. Dann **Verbinden** klicken.
+
+Die Gist-ID muss nicht eingetragen werden; die App findet ihr Gist („Kanban To-Do Sync“) selbst.
+
+### Wie der Abgleich funktioniert
+
+- Die App gleicht ab, wenn sie geöffnet wird, wenn du zum Fenster oder Tab zurückkehrst, wenige Sekunden nach jeder Änderung und jede Minute, solange sie sichtbar ist. Über **☁ Sync → Jetzt synchronisieren** geht es auch sofort.
+- Jede Aufgabe wird einzeln abgeglichen. Wird dieselbe Aufgabe auf zwei Geräten geändert, gewinnt die zuletzt gespeicherte Änderung. Änderungen an verschiedenen Aufgaben gehen nicht verloren.
+- Gelöschte Aufgaben werden auch auf den anderen Geräten gelöscht. Die App merkt sich Löschungen 90 Tage lang.
+- Offline arbeitet die App normal weiter und gleicht beim nächsten Kontakt ab.
+- Der Knopf zeigt den Zustand: **Sync** (aus), **Sync ✓** (abgeglichen), **Sync …** (läuft), **Sync ⚠** (Fehler; Details im Dialog).
+
+### Trennen und Sicherheit
+
+- **☁ Sync → Trennen** beendet die Synchronisierung auf diesem Gerät. Die Aufgaben bleiben lokal erhalten, das Gist bleibt bei GitHub.
+- Der Token wird nur im Browser des jeweiligen Geräts gespeichert. Er erlaubt ausschließlich den Zugriff auf deine Gists, nicht auf Repositories. Auf fremden oder gemeinsam genutzten Geräten die Synchronisierung nicht einrichten oder danach trennen.
+- Geht ein Token verloren, kann er unter [github.com/settings/tokens](https://github.com/settings/tokens) jederzeit gelöscht und durch einen neuen ersetzt werden.
+- Private Gists sind nicht öffentlich auffindbar, aber für jeden lesbar, der den genauen Link kennt. Den Gist-Link also nicht weitergeben.
 
 ## Aufräumen und Löschen
 
@@ -190,7 +218,7 @@ Gelöschtes lässt sich nicht rückgängig machen, nur über ein vorher gespeich
 ## Häufige Fragen
 
 **Wo liegen meine Daten?**
-Im `localStorage` des Browsers auf diesem Gerät, unter dem Schlüssel `kanban-todo-v1`. Es werden keine Daten verschickt.
+Im `localStorage` des Browsers auf diesem Gerät, unter dem Schlüssel `kanban-todo-v1`. Mit eingeschalteter Synchronisierung zusätzlich in einem privaten Gist in deinem GitHub-Konto. Andere Daten werden nicht verschickt.
 
 **Meine Aufgaben sind weg.**
 Wahrscheinlich wurden die Websitedaten gelöscht, es ist ein anderer Browser oder ein privates Fenster, oder die Datei wurde von einem anderen Ort geöffnet (jeder Speicherort hat einen eigenen Speicher). Ein Backup stellt die Daten wieder her.
@@ -202,4 +230,4 @@ Ja, die Online-Version läuft im mobilen Browser. Drag-and-drop ist auf Touch-Ge
 Nicht direkt. Möglich ist, Boards als Backup zu speichern und bei Bedarf zu laden, oder mehrere Kopien der Datei in verschiedenen Ordnern zu verwenden.
 
 **Synchronisiert die App zwischen Geräten?**
-Nein. Zwischen Tabs desselben Browsers schon, zwischen Geräten nur per Backup-Datei.
+Ja, wenn du die [Synchronisierung](#geräte-synchronisieren) einrichtest. Ohne sie gleichen sich nur Tabs desselben Browsers ab, und zwischen Geräten geht es per Backup-Datei.
